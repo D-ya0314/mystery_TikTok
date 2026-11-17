@@ -6,7 +6,22 @@ let userId = sessionStorage.getItem("lineUserId");
 let DWMId = "DWM_TikTok1-5";
 /*---------- ページ読み込み時のメイン処理 ----------*/
 async function initializeLiff() {
+  // 解説ページはLIFF認証を使わず、共通ナビゲーションのみ初期化する
+  if (!document.getElementById("premiumContent")) return;
+
   try {
+    // ローカル開発時はLIFF認証・解放確認を省略して画面を表示する
+    const isLocal = ["localhost", "127.0.0.1", "::1"].includes(
+      window.location.hostname,
+    );
+    if (isLocal) {
+      document.getElementById("sectionCheck").classList.add("js_hidden");
+      document.getElementById("premiumContent").classList.remove("js_hidden");
+      userId = userId || "local-test-user";
+      showCompletionIfRequested();
+      return;
+    }
+
     // 1. LIFFの初期化
     await liff.init({ liffId: MY_LIFF_ID });
 
@@ -38,7 +53,9 @@ async function initializeLiff() {
   } catch (error) {
     console.error("LIFF初期化または判定の失敗:", error);
     // エラーの生メッセージを画面に出して原因を特定する
-    document.getElementById("loading").innerHTML =
+    const loading = document.getElementById("loading");
+    if (!loading) return;
+    loading.innerHTML =
       '<p class="m_section_title m_p-w">エラー詳細:' + error.message + "</p>";
   }
 }
@@ -60,6 +77,14 @@ function display_fri(isFriend, userId) {
       });
     });
   }
+}
+
+function showCompletionIfRequested() {
+  if (window.location.hash !== "#completion") return;
+  document.querySelectorAll(".js_section").forEach((section) => {
+    section.classList.remove("is-active");
+  });
+  document.getElementById("goodEnd").classList.add("is-active");
 }
 
 /*---------- GAS ---------*/
@@ -130,6 +155,7 @@ async function checkUnlock(userId, DWMId) {
       // 解放済み
       document.getElementById("sectionCheck").classList.add("js_hidden");
       document.getElementById("premiumContent").classList.remove("js_hidden");
+      showCompletionIfRequested();
 
       recordJoin(userId, DWMId);
     } else {
@@ -151,7 +177,7 @@ window.onload = initializeLiff;
 /*---------- アンケート ----------*/
 const FORM_URL =
   "https://docs.google.com/forms/d/e/1FAIpQLSeRZubgbMQiowXNhsYiOzvkM4avclx2dVilwj5_Zn3dTxCpew/viewform?usp=dialog";
-const surveyBtn = document.getElementById("survey-btn");
+const surveyBtns = document.querySelectorAll("#survey-btn");
 
 function openSurvey() {
   const formUrl =
@@ -164,10 +190,10 @@ function openSurvey() {
 
   window.open(formUrl, "_blank");
 }
-if (surveyBtn) {
-  surveyBtn.addEventListener("click", () => {
+if (surveyBtns.length) {
+  surveyBtns.forEach((surveyBtn) => surveyBtn.addEventListener("click", () => {
     openSurvey();
-  });
+  }));
 }
 
 /*---------- ハンバーガーメニュー ----------*/
@@ -176,7 +202,7 @@ const navigation = document.querySelector(".js_nav");
 const body = document.querySelector(".js_body");
 let dwmkbn = 0;
 
-hamburger.addEventListener("click", () => {
+if (hamburger && navigation && body) hamburger.addEventListener("click", () => {
   hamburger.classList.toggle("is-active");
   navigation.classList.toggle("is-active");
   // body.classList.toggle("is-active");
@@ -193,7 +219,7 @@ hamburger.addEventListener("click", () => {
 });
 
 // PC幅でナビゲーションをクリックしても"is-active"がつかないようにします
-navigation.addEventListener("click", () => {
+if (navigation && hamburger && body) navigation.addEventListener("click", () => {
   if (window.innerWidth < 1080) {
     hamburger.classList.toggle("is-active");
     navigation.classList.toggle("is-active");
@@ -208,6 +234,7 @@ navigation.addEventListener("click", () => {
 
 // スマホ（ハンバーガーメニューをクリック）→PC→スマホに画面幅が変更されたとき、強制的に"is-active"を外す
 window.addEventListener("resize", () => {
+  if (!hamburger || !navigation || !body) return;
   if (window.innerWidth >= 1080) {
     hamburger.classList.remove("is-active");
     navigation.classList.remove("is-active");
@@ -223,7 +250,7 @@ let isFooterVisible = false;
 const footer = document.querySelector(".l_footer");
 const header = document.querySelector(".js_header");
 
-window.addEventListener("scroll", () => {
+if (header && footer) window.addEventListener("scroll", () => {
   const currentScrollY = window.scrollY;
 
   // フッターが見えていたらスクロール判定はしない
@@ -269,7 +296,7 @@ const observer = new IntersectionObserver(
   },
 );
 
-observer.observe(footer);
+if (footer && header) observer.observe(footer);
 
 let scrollY;
 
